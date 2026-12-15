@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -44,7 +45,6 @@ export default function AppShell({
       }
     }
 
-    setStatus("checking");
     checkSession();
 
     return () => {

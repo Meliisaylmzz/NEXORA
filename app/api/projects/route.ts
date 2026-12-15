@@ -5,15 +5,14 @@ import { requireAuth } from "../../lib/require-auth";
 
 export async function GET() {
   const auth = await requireAuth();
-  const userId = auth.userId;
 
-  if (!userId) {
+  if (!auth.userId) {
     return auth.response!;
   }
 
   try {
     const projects = await prisma.project.findMany({
-      where: { userId },
+      where: { userId: auth.userId },
       orderBy: { createdAt: "desc" },
     });
 
@@ -30,21 +29,25 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const auth = await requireAuth();
-  const userId = auth.userId;
 
-  if (!userId) {
+  if (!auth.userId) {
     return auth.response!;
   }
 
   try {
     const body = await request.json();
 
-    if (!body.name || typeof body.name !== "string") {
+    if (!body.name || typeof body.name !== "string" || !body.name.trim()) {
       return NextResponse.json(
         { error: "Proje adı zorunludur." },
         { status: 400 }
       );
     }
+
+    const progress = Math.min(
+      100,
+      Math.max(0, Number(body.progress ?? 0))
+    );
 
     const project = await prisma.project.create({
       data: {
@@ -53,9 +56,9 @@ export async function POST(request: Request) {
         client: String(body.client ?? "Belirtilmedi"),
         deadline: String(body.deadline ?? "Belirtilmedi"),
         status: String(body.status ?? "Planlandı"),
-        progress: Number(body.progress ?? 0),
+        progress: Number.isFinite(progress) ? progress : 0,
         color: String(body.color ?? "#6366f1"),
-        userId,
+        userId: auth.userId,
       },
     });
 

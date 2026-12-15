@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
@@ -23,22 +22,38 @@ export default function WorkflowsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  async function loadWorkflows() {
-    try {
-      setError("");
-      const response = await fetch("/api/workflows");
-      if (!response.ok) throw new Error("İş akışları yüklenemedi.");
-      const data = await response.json();
-      setWorkflows(data);
-    } catch {
-      setError("İş akışları yüklenemedi. Lütfen sayfayı yenile.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
   useEffect(() => {
-    loadWorkflows();
+    let cancelled = false;
+
+    async function fetchWorkflows() {
+      try {
+        const response = await fetch("/api/workflows");
+        if (!response.ok) {
+          throw new Error("İş akışları yüklenemedi.");
+        }
+
+        const data = await response.json();
+
+        if (!cancelled) {
+          setWorkflows(data);
+          setError("");
+        }
+      } catch {
+        if (!cancelled) {
+          setError("İş akışları yüklenemedi. Lütfen sayfayı yenile.");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchWorkflows();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function addWorkflow(e: FormEvent<HTMLFormElement>) {
@@ -91,7 +106,7 @@ export default function WorkflowsPage() {
 
       const updated = await response.json();
       setWorkflows((current) =>
-        current.map((item) => item.id === updated.id ? updated : item)
+        current.map((item) => (item.id === updated.id ? updated : item))
       );
     } catch {
       setError("İş akışı durumu güncellenemedi.");
@@ -117,8 +132,11 @@ export default function WorkflowsPage() {
     }
   }
 
-  const activeCount = workflows.filter((w) => w.active).length;
-  const totalRuns = workflows.reduce((sum, w) => sum + w.runCount, 0);
+  const activeCount = workflows.filter((workflow) => workflow.active).length;
+  const totalRuns = workflows.reduce(
+    (sum, workflow) => sum + workflow.runCount,
+    0
+  );
 
   return (
     <main className="min-h-screen bg-[#080b16] p-6 text-white md:p-10">
@@ -244,7 +262,7 @@ export default function WorkflowsPage() {
         <section className="mb-8 rounded-2xl border border-violet-500/20 bg-gradient-to-r from-violet-950/40 to-[#111729] p-6">
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-500/15 text-2xl">
-              ✦
+              ⚙️
             </div>
             <div>
               <h2 className="font-semibold">Akıllı Otomasyon Merkezi</h2>
@@ -273,65 +291,67 @@ export default function WorkflowsPage() {
               <p className="p-10 text-center text-sm text-slate-400">
                 İş akışları yükleniyor...
               </p>
-            ) : workflows.map((workflow) => (
-              <div key={workflow.id} className="p-6">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <h3 className="font-semibold">{workflow.name}</h3>
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-medium ${
-                          workflow.active
-                            ? "bg-emerald-500/10 text-emerald-400"
-                            : "bg-slate-500/10 text-slate-400"
-                        }`}
-                      >
-                        {workflow.active ? "Aktif" : "Pasif"}
-                      </span>
+            ) : (
+              workflows.map((workflow) => (
+                <div key={workflow.id} className="p-6">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <h3 className="font-semibold">{workflow.name}</h3>
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-medium ${
+                            workflow.active
+                              ? "bg-emerald-500/10 text-emerald-400"
+                              : "bg-slate-500/10 text-slate-400"
+                          }`}
+                        >
+                          {workflow.active ? "Aktif" : "Pasif"}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-sm text-slate-400">
+                        {workflow.description || "Açıklama eklenmedi."}
+                      </p>
                     </div>
-                    <p className="mt-2 text-sm text-slate-400">
-                      {workflow.description || "Açıklama eklenmedi."}
-                    </p>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => toggleWorkflow(workflow)}
+                        className="rounded-lg border border-white/10 px-4 py-2 text-xs font-medium text-slate-300 transition hover:border-violet-500/50 hover:text-violet-300"
+                      >
+                        {workflow.active ? "Devre Dışı Bırak" : "Etkinleştir"}
+                      </button>
+                      <button
+                        onClick={() => deleteWorkflow(workflow.id)}
+                        className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-400 transition hover:border-red-500/40 hover:text-red-400"
+                      >
+                        Sil
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => toggleWorkflow(workflow)}
-                      className="rounded-lg border border-white/10 px-4 py-2 text-xs font-medium text-slate-300 transition hover:border-violet-500/50 hover:text-violet-300"
-                    >
-                      {workflow.active ? "Devre Dışı Bırak" : "Etkinleştir"}
-                    </button>
-                    <button
-                      onClick={() => deleteWorkflow(workflow.id)}
-                      className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-400 transition hover:border-red-500/40 hover:text-red-400"
-                    >
-                      Sil
-                    </button>
+                  <div className="mt-5 grid gap-3 md:grid-cols-3">
+                    <div className="rounded-xl bg-[#080b16] p-4">
+                      <p className="text-xs text-slate-500">TETİKLEYİCİ</p>
+                      <p className="mt-2 text-sm text-slate-200">
+                        {workflow.trigger}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-[#080b16] p-4">
+                      <p className="text-xs text-slate-500">AKSİYON</p>
+                      <p className="mt-2 text-sm text-slate-200">
+                        {workflow.action}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-[#080b16] p-4">
+                      <p className="text-xs text-slate-500">ÇALIŞTIRMA</p>
+                      <p className="mt-2 text-sm text-slate-200">
+                        {workflow.runCount} kez
+                      </p>
+                    </div>
                   </div>
                 </div>
-
-                <div className="mt-5 grid gap-3 md:grid-cols-3">
-                  <div className="rounded-xl bg-[#080b16] p-4">
-                    <p className="text-xs text-slate-500">TETİKLEYİCİ</p>
-                    <p className="mt-2 text-sm text-slate-200">
-                      {workflow.trigger}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-[#080b16] p-4">
-                    <p className="text-xs text-slate-500">AKSİYON</p>
-                    <p className="mt-2 text-sm text-slate-200">
-                      {workflow.action}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-[#080b16] p-4">
-                    <p className="text-xs text-slate-500">ÇALIŞTIRMA</p>
-                    <p className="mt-2 text-sm text-slate-200">
-                      {workflow.runCount} kez
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ))}
+              ))
+            )}
 
             {!loading && workflows.length === 0 && (
               <p className="p-10 text-center text-sm text-slate-400">

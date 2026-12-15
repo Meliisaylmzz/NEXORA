@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -24,27 +23,41 @@ export default function TeamPage() {
   const [status, setStatus] = useState("Aktif");
   const [search, setSearch] = useState("");
 
-  async function loadEmployees() {
-    try {
-      setError("");
-      const response = await fetch("/api/team");
-
-      if (!response.ok) {
-        throw new Error("Çalışanlar yüklenemedi.");
-      }
-
-      const data = await response.json();
-      setEmployees(data);
-    } catch (err) {
-      console.error(err);
-      setError("Çalışanlar yüklenemedi. Sayfayı yenilemeyi dene.");
-    } finally {
-      setIsLoaded(true);
-    }
-  }
-
   useEffect(() => {
-    loadEmployees();
+    let cancelled = false;
+
+    async function fetchEmployees() {
+      try {
+        const response = await fetch("/api/team");
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "Çalışanlar yüklenemedi.");
+        }
+
+        if (!cancelled) {
+          setEmployees(Array.isArray(data) ? data : []);
+          setError("");
+        }
+      } catch (err) {
+        console.error(err);
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Çalışanlar yüklenemedi. Sayfayı yenilemeyi dene."
+          );
+        }
+      } finally {
+        if (!cancelled) setIsLoaded(true);
+      }
+    }
+
+    fetchEmployees();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function addEmployee(e: React.FormEvent<HTMLFormElement>) {
@@ -117,8 +130,8 @@ export default function TeamPage() {
 
   const filteredEmployees = employees.filter((employee) =>
     `${employee.name} ${employee.email} ${employee.department} ${employee.role}`
-      .toLowerCase()
-      .includes(search.toLowerCase())
+      .toLocaleLowerCase("tr-TR")
+      .includes(search.toLocaleLowerCase("tr-TR"))
   );
 
   const activeCount = employees.filter(
